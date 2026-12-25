@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Asisten AI</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef3f1;--card:#fff;--ink:#14302b;--line:#b9ccc6;--aksen:#0f6b5c}
+@media(prefers-color-scheme:dark){:root{--bg:#10201d;--card:#19302b;--ink:#e3efec;--line:#3b5a52;--aksen:#2f9a86}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:720px;padding:20px;background:var(--bg);color:var(--ink);font:16px/1.5 "Trebuchet MS",system-ui,sans-serif}
+nav{display:flex;flex-wrap:wrap;gap:4px;border-bottom:2px solid var(--aksen)}
+button{font:inherit;padding:8px 14px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);cursor:pointer}
+button.utama,nav button[aria-selected=true]{background:var(--aksen);border-color:var(--aksen);color:#fff}
+nav button{border-radius:6px 6px 0 0}
+section{padding:16px 0}
+textarea,select,input{width:100%;font:inherit;padding:9px;margin-bottom:10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+.hasil,#log div{white-space:pre-wrap;background:var(--card);border-radius:8px;padding:10px 14px;margin:10px 0}
+#log div.user{margin-left:15%;border:1px solid var(--aksen)}
+.hasil:empty{display:none}
+audio{width:100%;margin-top:10px}
+</style>
+<h1>Asisten AI</h1>
+<nav id="nav">
+<button data-t="chat" aria-selected="true">Chat</button><button data-t="audio">Audio ke teks</button>
+<button data-t="terjemah">Terjemah</button><button data-t="suara">Teks ke audio</button><button data-t="gambar">Gambar ke teks</button>
+</nav>
+
+<section id="chat"><div id="log" aria-live="polite"></div>
+<textarea id="tanya" rows="3" placeholder="Tulis pertanyaan"></textarea><button class="utama" id="bChat">Kirim</button></section>
+
+<section id="audio" hidden><input type="file" id="fAudio" accept="audio/*,video/mp4,video/webm">
+<button class="utama" id="bAudio">Buat transkrip</button><div class="hasil" id="hAudio"></div>
+<button data-kirim="hAudio">Terjemahkan hasil</button></section>
+
+<section id="terjemah" hidden><textarea id="tTerjemah" rows="5" placeholder="Teks yang diterjemahkan"></textarea>
+<select id="lTerjemah"></select><button class="utama" id="bTerjemah">Terjemahkan</button><div class="hasil" id="hTerjemah"></div>
+<button id="keSuara">Bacakan hasil</button></section>
+
+<section id="suara" hidden><textarea id="tSuara" rows="5" placeholder="Teks yang dibacakan"></textarea>
+<select id="lSuara"></select><button class="utama" id="bSuara">Buat audio</button>
+<div class="hasil" id="hSuara"></div><audio id="putar" controls hidden></audio></section>
+
+<section id="gambar" hidden><input type="file" id="fGambar" accept="image/jpeg,image/png,image/webp">
+<select id="mode"><option value="caption">Buat caption</option><option value="ocr">Baca teks di gambar (OCR)</option></select>
+<button class="utama" id="bGambar">Proses gambar</button><div class="hasil" id="hGambar"></div>
+<button data-kirim="hGambar">Terjemahkan hasil</button></section>
+
+<script>
+const $ = id => document.getElementById(id);
+const bahasa = {en:"Inggris",id:"Indonesia",ar:"Arab",ja:"Jepang",ko:"Korea","zh-CN":"Mandarin",fr:"Prancis",de:"Jerman"};
+for (const s of [$("lTerjemah"), $("lSuara")])
+  for (const [k,v] of Object.entries(bahasa)) s.add(new Option(v,k));
+
+function buka(nama){
+  document.querySelectorAll("section").forEach(s => s.hidden = s.id !== nama);
+  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.t === nama));
+}
+$("nav").onclick = e => e.target.dataset.t && buka(e.target.dataset.t);
+document.querySelectorAll("[data-kirim]").forEach(b => b.onclick = () => {
+  $("tTerjemah").value = $(b.dataset.kirim).textContent; buka("terjemah");
+});
+$("keSuara").onclick = () => {
+  $("tSuara").value = $("hTerjemah").textContent; $("lSuara").value = $("lTerjemah").value; buka("suara");
+};
+
+async function api(url, isi){
+  const json = !(isi instanceof FormData);
+  const r = await fetch(url, {method:"POST", body: json ? JSON.stringify(isi) : isi,
+    headers: json ? {"Content-Type":"application/json"} : {}});
+  if (!r.ok) {
+    const e = await r.json().catch(() => ({}));
+    throw new Error(typeof e.detail === "string" ? e.detail : "Permintaan gagal. Periksa isian (maks. 5000 karakter).");
+  }
+  return r.headers.get("content-type").includes("audio") ? r.blob() : r.json();
+}
+// Matikan tombol selama proses, tampilkan error di kotak hasil
+function aksi(tombol, kotak, kerja){
+  $(tombol).onclick = async () => {
+    $(tombol).disabled = true; $(kotak).textContent = "Memproses...";
+    try { await kerja(); } catch(e) { $(kotak).textContent = e.message; }
+    $(tombol).disabled = false;
+  };
+}
+function form(input, extra={}){
+  if (!$(input).files[0]) throw new Error("Pilih file terlebih dahulu.");
+  const f = new FormData(); f.append("file", $(input).files[0]);
+  for (const k in extra) f.append(k, extra[k]);
+  return f;
+}
+
+const riwayat = [];
+function gelembung(kelas, teks){
+  const d = document.createElement("div"); d.className = kelas; d.textContent = teks; $("log").append(d); return d;
+}
+$("bChat").onclick = async () => {
+  const teks = $("tanya").value.trim(); if (!teks) return;
+  $("bChat").disabled = true; $("tanya").value = "";
+  riwayat.push({role:"user", content:teks}); gelembung("user", teks);
+  const d = gelembung("ai", "Mengetik...");
+  try {
+    const h = await api("/api/chat", {messages: riwayat.slice(-11)});
+    d.textContent = h.teks; riwayat.push({role:"assistant", content:h.teks.slice(0,8000)});
+  } catch(e) { d.textContent = e.message; riwayat.pop(); $("tanya").value = teks; }
+  $("bChat").disabled = false;
+};
+aksi("bAudio","hAudio", async () => $("hAudio").textContent = (await api("/api/transkrip", form("fAudio"))).teks);
+aksi("bTerjemah","hTerjemah", async () => $("hTerjemah").textContent =
+  (await api("/api/terjemah", {teks:$("tTerjemah").value, bahasa:$("lTerjemah").value})).teks);
+aksi("bSuara","hSuara", async () => {
+  const b = await api("/api/suara", {teks:$("tSuara").value, bahasa:$("lSuara").value});
+  $("putar").src = URL.createObjectURL(b); $("putar").hidden = false; $("hSuara").textContent = ""; $("putar").play();
+});
+aksi("bGambar","hGambar", async () => $("hGambar").textContent =
+  (await api("/api/gambar", form("fGambar", {mode:$("mode").value}))).teks);
+</script>
+</html>
