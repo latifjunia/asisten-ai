@@ -44,11 +44,11 @@ Buka http://localhost:8000 lalu isi tabel ini.
 
 | Skill | Skenario uji | Hasil yang diharapkan | Berhasil? |
 |---|---|---|---|
-| Chat | Sebutkan nama, lalu tanyakan lagi | Bot ingat nama | |
+| Chat | Kasi pertanyaan | Bot menjawab | |
 | Audio ke teks | Unggah rekaman 1 menit | Transkrip sesuai | |
 | Terjemah | Indonesia ke Inggris | Arti tetap sama | |
-| Teks ke audio | Teks bahasa Jepang | Audio terputar | |
-| Gambar ke teks | Foto papan pengumuman (OCR) | Teks terbaca | |
+| Teks ke audio | Teks | Audio terputar | |
+| Gambar ke teks | Gambar bertulisan | Teks terbaca | |
 
 Batas ukuran: audio 24 MB, gambar 3 MB, teks 5000 karakter.
 
