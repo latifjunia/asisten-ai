@@ -64,7 +64,3 @@ docker compose down          # hentikan
 | Error 429 | Tunggu 1 menit |
 | Model not found | Ganti nama model di `.env` sesuai https://console.groq.com/docs/models |
 
-## Rencana kerja 3 minggu
-1. Minggu 1: jalankan aplikasi, pelajari `main.py`, uji chat.
-2. Minggu 2: uji semua skill, ubah tampilan atau tambah fitur sendiri.
-3. Minggu 3: isi tabel pengujian, ambil screenshot, siapkan demo.
